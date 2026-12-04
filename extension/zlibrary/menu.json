@@ -3,7 +3,7 @@
     {
       "name": "Launch Z-Library",
       "priority": 1,
-      "action": "./bin/launch.sh"
+      "action": "bin/launch.sh"
     }
   ]
 }
