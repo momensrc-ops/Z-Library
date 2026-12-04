@@ -1,0 +1,58 @@
+name: Build Kindle Oasis 3 GTK2 app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-armhf:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Enable ARM hard-float packages
+        run: |
+          sudo dpkg --add-architecture armhf
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-linux-gnueabihf \
+            libc6-dev:armhf \
+            libgtk2.0-dev:armhf \
+            libcurl4-openssl-dev:armhf \
+            libjson-c-dev:armhf \
+            pkg-config \
+            file \
+            binutils
+
+      - name: Cross-compile
+        working-directory: source
+        env:
+          CC: arm-linux-gnueabihf-gcc
+          PKG_CONFIG_ALLOW_CROSS: "1"
+          PKG_CONFIG_LIBDIR: /usr/lib/arm-linux-gnueabihf/pkgconfig:/usr/share/pkgconfig
+        run: |
+          make clean
+          make CC="$CC" PKG_CONFIG=pkg-config
+          file zlibrary-gtk2
+          arm-linux-gnueabihf-readelf -h zlibrary-gtk2
+          arm-linux-gnueabihf-readelf --version-info zlibrary-gtk2 | grep -E 'GLIBC_|GLIBCXX_' | sort -Vu | tail -20 || true
+
+      - name: Assemble KUAL extension
+        run: |
+          mkdir -p dist/extensions/zlibrary/bin
+          cp extension/zlibrary/menu.json dist/extensions/zlibrary/menu.json
+          cp extension/zlibrary/bin/launch.sh dist/extensions/zlibrary/bin/launch.sh
+          cp source/zlibrary-gtk2 dist/extensions/zlibrary/bin/zlibrary-gtk2
+          chmod 755 dist/extensions/zlibrary/bin/launch.sh dist/extensions/zlibrary/bin/zlibrary-gtk2
+          cp README.md dist/README.md
+          cd dist
+          zip -r ../zlibrary-kindle-oasis3-armhf.zip .
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zlibrary-kindle-oasis3-armhf
+          path: zlibrary-kindle-oasis3-armhf.zip
+          if-no-files-found: error
